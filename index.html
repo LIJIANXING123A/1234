@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>五子棋李剑星vs肖思琪</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        body {
+            background-color: #0f172a; /* Dark background for game feel */
+            touch-action: manipulation;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .board-bg {
+            background-color: #E5C07B;
+        }
+        .char-card {
+            transition: all 0.3s ease;
+        }
+        .char-card:hover {
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+        }
+        /* Smooth transitions for sections */
+        .fade-in {
+            animation: fadeIn 0.6s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Audio Resources -->
+    <audio id="saJianAudio" src="https://videotourl.com/audio/1773304639055-5b6928ea-a3ad-40ea-837e-a8607e0064d7.mp3" preload="auto"></audio>
+
+    <!-- 1. START MENU (Lobby & Character Selection) -->
+    <div id="start-menu" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950 bg-opacity-90 transition-all duration-700">
+        <div class="max-w-4xl w-full p-8 fade-in">
+            <div class="text-center mb-10">
+                <h1 class="text-white text-5xl font-black italic tracking-tighter mb-4">五子棋：江湖对决</h1>
+                <p class="text-slate-400 text-lg">李剑星 vs 肖思琪</p>
+            </div>
+
+            <!-- Part A: PeerJS Connection (Initial View) -->
+            <div id="connection-ui" class="bg-slate-800 rounded-3xl p-8 border border-slate-700 shadow-2xl">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-4">
+                        <p class="text-slate-400 font-medium">创建自己的对局室</p>
+                        <div class="flex flex-col gap-2">
+                            <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
+                                <span class="text-xs text-slate-500 uppercase block mb-1">我的房间 ID</span>
+                                <span id="myPeerId" class="text-indigo-400 font-mono font-bold text-lg select-all">等待生成...</span>
+                            </div>
+                            <button id="createRoomBtn" class="w-full py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl transition-all shadow-lg shadow-indigo-500/20">开启对战</button>
+                        </div>
+                    </div>
+                    <div class="space-y-4 border-t md:border-t-0 md:border-l border-slate-700 pt-8 md:pt-0 md:pl-8">
+                        <p class="text-slate-400 font-medium">加入好友的对局</p>
+                        <input type="text" id="joinPeerId" placeholder="输入对方 ID" class="w-full p-4 bg-slate-900 border border-slate-700 rounded-xl text-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <button id="joinRoomBtn" class="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition-all shadow-lg shadow-emerald-500/20">加入对战</button>
+                    </div>
+                </div>
+                <p id="lobbyStatus" class="mt-8 text-slate-500 text-center animate-pulse">未联机</p>
+            </div>
+
+            <!-- Part B: Character Selection (Shown after connection) -->
+            <div id="selection-ui" class="hidden space-y-8">
+                <div class="flex flex-col md:flex-row gap-8 justify-center">
+                    <!-- Li Jianxing -->
+                    <div onclick="selectCharacter('李剑星')" class="bg-white rounded-3xl p-6 flex-1 border-8 border-transparent hover:border-indigo-500 cursor-pointer char-card">
+                        <div class="w-40 h-40 mx-auto mb-6 overflow-hidden rounded-full border-4 border-slate-100 shadow-xl">
+                            <img src="https://img.remit.ee/api/file/BQACAgUAAyEGAASHRsPbAAETSQpp4e0Q5B1M128jkPyVaFNzme1TfwACwyIAAogEEFfw18VWKJuZVTsE.jpg" class="w-full h-full object-cover">
+                        </div>
+                        <h3 class="text-3xl font-black text-slate-900 text-center mb-2">李剑星</h3>
+                        <p class="text-slate-500 text-center text-sm leading-relaxed">追求纯粹棋艺的剑客<br>无特殊技能，但落子无悔</p>
+                    </div>
+
+                    <!-- Xiao Siqi -->
+                    <div onclick="selectCharacter('肖思琪')" class="bg-white rounded-3xl p-6 flex-1 border-8 border-transparent hover:border-pink-500 cursor-pointer char-card">
+                        <div class="w-40 h-40 mx-auto mb-6 overflow-hidden rounded-full border-4 border-slate-100 shadow-xl">
+                            <img src="https://img.remit.ee/api/file/BQACAgUAAyEGAASHRsPbAAERpF5psniB7W0Tjp_zHNNVnFarScRmjAACWSAAAvpAkVXje9G1cfsYHDoE.jpg" class="w-full h-full object-cover">
+                        </div>
+                        <h3 class="text-3xl font-black text-slate-900 text-center mb-2">肖思琪</h3>
+                        <p class="text-pink-600 text-center text-sm leading-relaxed font-bold">技能：洒贱 (2次)<br>可强行拆除对方四连线中的一子</p>
+                    </div>
+                </div>
+                <div id="selectionStatus" class="text-white text-center font-bold text-xl animate-bounce">等待双方选择...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. GAME STAGE (Board & Live Status) -->
+    <div id="game-stage" class="hidden w-full max-w-4xl flex flex-col items-center gap-6 fade-in">
+        <!-- Live Header Info -->
+        <div class="w-full flex justify-between items-end px-4">
+            <div class="flex flex-col gap-1">
+                <h2 class="text-slate-500 uppercase text-xs font-bold tracking-widest">正在对弈</h2>
+                <div id="charDisplay" class="text-white text-2xl font-black italic">李剑星 vs 肖思琪</div>
+            </div>
+            <button id="restartBtn" class="px-6 py-2 bg-slate-800 text-slate-300 hover:text-white border border-slate-700 rounded-lg text-sm font-bold transition-all">重置战场</button>
+        </div>
+
+        <div class="relative w-full flex flex-col items-center">
+            <!-- Game Status Bar -->
+            <div id="statusContainer" class="mb-4 flex items-center justify-center space-x-4 bg-slate-800 border border-slate-700 py-3 px-8 rounded-full shadow-2xl">
+                <div id="playerIndicator" class="w-5 h-5 rounded-full bg-black shadow-lg"></div>
+                <span id="statusText" class="text-xl font-black text-slate-200 tracking-tight">准备就绪</span>
+            </div>
+
+            <!-- Canvas Area -->
+            <div id="canvas-container" class="relative group">
+                <canvas id="gameCanvas" class="board-bg"></canvas>
+                
+                <!-- Win Overlay -->
+                <div id="winOverlay" class="absolute inset-0 bg-slate-950 bg-opacity-80 flex flex-col items-center justify-center rounded-xl hidden z-10 backdrop-blur-sm">
+                    <h2 id="winMessage" class="text-6xl font-black text-white mb-8 drop-shadow-2xl italic">获胜者！</h2>
+                    <button id="playAgainBtn" class="px-10 py-4 bg-indigo-600 hover:bg-indigo-500 text-white text-xl font-black rounded-2xl shadow-2xl transition-all transform hover:scale-110">再来一局</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Role Skill Button -->
+        <button id="skillBtn" class="fixed bottom-12 right-12 w-28 h-28 bg-pink-600 text-white rounded-full shadow-[0_0_50px_rgba(236,72,153,0.4)] flex flex-col items-center justify-center hidden hover:scale-110 active:scale-95 transition-all z-40 border-4 border-white overflow-hidden group">
+            <img src="https://img.remit.ee/api/file/BQACAgUAAyEGAASHRsPbAAERpF5psniB7W0Tjp_zHNNVnFarScRmjAACWSAAAvpAkVXje9G1cfsYHDoE.jpg" class="absolute inset-0 w-full h-full object-cover opacity-20 group-hover:opacity-40 transition-opacity">
+            <span class="relative z-10 text-4xl mb-1">💅</span>
+            <span class="relative z-10 text-xs font-black uppercase">洒贱 (<span id="skillCountDisplay">2</span>)</span>
+        </button>
+    </div>
+
+    <script>
+        // --- Core UI Elements ---
+        const startMenu = document.getElementById('start-menu');
+        const gameStage = document.getElementById('game-stage');
+        const connectionUI = document.getElementById('connection-ui');
+        const selectionUI = document.getElementById('selection-ui');
+        const lobbyStatus = document.getElementById('lobbyStatus');
+        
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusText = document.getElementById('statusText');
+        const playerIndicator = document.getElementById('playerIndicator');
+        const winOverlay = document.getElementById('winOverlay');
+        const winMessage = document.getElementById('winMessage');
+        const canvasContainer = document.getElementById('canvas-container');
+        const skillBtn = document.getElementById('skillBtn');
+        const skillCountDisplay = document.getElementById('skillCountDisplay');
+        const saJianAudio = document.getElementById('saJianAudio');
+
+        // --- Game State Variables ---
+        let peer = null, conn = null;
+        let isMultiplayer = false;
+        let myRole = 1, myTurn = true;
+        let myCharacter = null, opponentCharacter = null;
+        let skillCount = 2, isSkillMode = false;
+
+        const BOARD_SIZE = 15;
+        let board = [], currentPlayer = 1, gameOver = false, cellSize = 0, boardLogicalSize = 0;
+
+        // --- 优化后的 PeerJS 配置 (针对国内网络优化) ---
+        const peerOptions = {
+            debug: 2,
+            config: {
+                'iceServers': [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun.qq.com:3478' },
+                    { urls: 'stun:stun.extraglobo.com:3478' },
+                    { urls: 'stun:stun.tuna.tsinghua.edu.cn:3478' },
+                    { urls: 'stun:stun.sipgate.net:3478' }
+                ],
+                'iceCandidatePoolSize': 10
+            }
+        };
+
+        // --- Audio Logic ---
+        function playSkillSound() {
+            if (saJianAudio) {
+                saJianAudio.currentTime = 0;
+                saJianAudio.play().catch(e => console.warn("Audio blocked:", e));
+            }
+        }
+
+        // --- Core Game Initialization ---
+        function initGame() {
+            board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
+            currentPlayer = 1;
+            gameOver = false;
+            isSkillMode = false;
+            winOverlay.classList.add('hidden');
+            skillBtn.classList.add('hidden');
+            canvas.style.opacity = '1';
+            
+            if (isMultiplayer) {
+                myTurn = (myRole === 1);
+                document.getElementById('charDisplay').textContent = `${myCharacter} vs ${opponentCharacter}`;
+            }
+            updateStatus();
+            resizeCanvas();
+        }
+
+        function resizeCanvas() {
+            const containerWidth = canvasContainer.clientWidth || window.innerWidth * 0.9;
+            const windowHeight = window.innerHeight;
+            boardLogicalSize = Math.min(containerWidth, windowHeight * 0.7);
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = boardLogicalSize * dpr;
+            canvas.height = boardLogicalSize * dpr;
+            canvas.style.width = `${boardLogicalSize}px`;
+            canvas.style.height = `${boardLogicalSize}px`;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.scale(dpr, dpr);
+            cellSize = boardLogicalSize / BOARD_SIZE;
+            draw();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- Drawing Logic ---
+        function draw() {
+            ctx.clearRect(0, 0, boardLogicalSize, boardLogicalSize);
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                const pos = (i + 0.5) * cellSize;
+                ctx.beginPath(); ctx.moveTo(cellSize*0.5, pos); ctx.lineTo(boardLogicalSize-cellSize*0.5, pos); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(pos, cellSize*0.5); ctx.lineTo(pos, boardLogicalSize-cellSize*0.5); ctx.stroke();
+            }
+            const starPoints = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            starPoints.forEach(([r, c]) => {
+                ctx.beginPath(); ctx.arc((c+0.5)*cellSize, (r+0.5)*cellSize, cellSize*0.08, 0, Math.PI*2); ctx.fill();
+            });
+
+            if (!board || board.length === 0) return;
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                if (!board[r]) continue; 
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (board[r][c] !== 0) drawPiece(r, c, board[r][c]);
+                }
+            }
+        }
+
+        function drawPiece(row, col, player) {
+            const x = (col + 0.5) * cellSize, y = (row + 0.5) * cellSize, radius = cellSize * 0.42;
+            ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
+            const g = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.3, radius * 0.1, x, y, radius);
+            if (player === 1) { g.addColorStop(0, '#777'); g.addColorStop(1, '#000'); }
+            else { g.addColorStop(0, '#fff'); g.addColorStop(1, '#d1d5db'); }
+            ctx.fillStyle = g;
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.4)'; ctx.shadowBlur = 4; ctx.shadowOffsetX = 2; ctx.shadowOffsetY = 2;
+            ctx.fill(); ctx.shadowColor = 'transparent';
+        }
+
+        // --- User Interaction ---
+        canvas.addEventListener('click', (e) => {
+            if (gameOver) return;
+            const rect = canvas.getBoundingClientRect();
+            const col = Math.floor((e.clientX - rect.left) / cellSize);
+            const row = Math.floor((e.clientY - rect.top) / cellSize);
+
+            if (isSkillMode) {
+                const oppColor = (myRole === 1) ? 2 : 1;
+                if (board[row][col] === oppColor) {
+                    board[row][col] = 0; 
+                    skillCount--;
+                    isSkillMode = false;
+                    skillCountDisplay.textContent = skillCount;
+                    skillBtn.classList.add('hidden');
+                    draw();
+                    playSkillSound();
+                    if (conn) conn.send({ type: 'skill_remove', row, col });
+                    statusText.textContent = "洒贱成功！移除了一枚棋子";
+                    return;
+                }
+                return;
+            }
+
+            if (isMultiplayer && !myTurn) return;
+            if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE && board[row][col] === 0) {
+                executeMove(row, col);
+                if (isMultiplayer && conn && conn.open) {
+                    conn.send({ type: 'move', row, col });
+                    myTurn = false;
+                    updateStatus();
+                }
+            }
+        });
+
+        function executeMove(row, col) {
+            board[row][col] = currentPlayer;
+            draw();
+            if (checkWin(row, col, currentPlayer)) {
+                setTimeout(() => handleWin(), 50);
+            } else {
+                currentPlayer = currentPlayer === 1 ? 2 : 1;
+                updateStatus();
+            }
+        }
+
+        function checkWin(row, col, player) {
+            const directions = [[[0, 1], [0, -1]], [[1, 0], [-1, 0]], [[1, 1], [-1, -1]], [[1, -1], [-1, 1]]];
+            for (let dir of directions) {
+                let count = 1;
+                for (let halfDir of dir) {
+                    let r = row + halfDir[0], c = col + halfDir[1];
+                    while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+                        count++; r += halfDir[0]; c += halfDir[1];
+                    }
+                }
+                if (count >= 5) return true;
+            }
+            return false;
+        }
+
+        function hasOpponentFour() {
+            const oppColor = (myRole === 1) ? 2 : 1;
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (board[r] && board[r][c] === oppColor) {
+                        if (countInDirections(r, c, oppColor) >= 4) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function countInDirections(row, col, color) {
+            const directions = [[[0, 1], [0, -1]], [[1, 0], [-1, 0]], [[1, 1], [-1, -1]], [[1, -1], [-1, 1]]];
+            let max = 0;
+            for (let dir of directions) {
+                let count = 1;
+                for (let halfDir of dir) {
+                    let r = row + halfDir[0], c = col + halfDir[1];
+                    while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === color) {
+                        count++; r += halfDir[0]; c += halfDir[1];
+                    }
+                }
+                max = Math.max(max, count);
+            }
+            return max;
+        }
+
+        skillBtn.addEventListener('click', () => {
+            if (skillCount > 0 && !isSkillMode) {
+                isSkillMode = true;
+                statusText.textContent = "【洒贱模式】点击对方棋子删除";
+            }
+        });
+
+        function updateStatus() {
+            let text = "";
+            if (isMultiplayer) {
+                const turnName = currentPlayer === 1 ? "黑方" : "白方";
+                text = myTurn ? `到你了 (${turnName})` : `等待对方... (${turnName})`;
+            } else {
+                text = currentPlayer === 1 ? '黑方回合' : '白方回合';
+            }
+            statusText.textContent = text;
+            playerIndicator.style.backgroundColor = currentPlayer === 1 ? '#000' : '#fff';
+            playerIndicator.style.border = currentPlayer === 1 ? 'none' : '2px solid #cbd5e1';
+        }
+
+        function handleWin() {
+            gameOver = true;
+            winMessage.textContent = `${currentPlayer === 1 ? '黑方' : '白方'} 获胜！`;
+            winOverlay.classList.remove('hidden');
+            canvas.style.opacity = '0.5';
+        }
+
+        // --- Character and Flow Logic ---
+        function selectCharacter(charName) {
+            myCharacter = charName;
+            skillCount = (charName === '肖思琪') ? 2 : 0;
+            skillCountDisplay.textContent = skillCount;
+            document.getElementById('selectionStatus').textContent = `你已选：${charName}，等待对方...`;
+            if (conn) conn.send({ type: 'select_char', char: charName });
+            checkStartCondition();
+        }
+
+        function checkStartCondition() {
+            if (myCharacter && opponentCharacter) {
+                startMenu.style.display = 'none';
+                gameStage.classList.remove('hidden');
+                initGame();
+                setTimeout(() => resizeCanvas(), 50); 
+            }
+        }
+
+        // --- 更具体的错误提示处理 ---
+        function handlePeerError(err) {
+            console.error('PeerJS 错误:', err.type, err.message);
+            let userFriendlyMsg = "发生网络错误。";
+            
+            switch(err.type) {
+                case 'peer-unavailable':
+                    userFriendlyMsg = "找不到指定的房间 ID，请确认 ID 是否输入正确。";
+                    break;
+                case 'network':
+                    userFriendlyMsg = "网络连接丢失，请检查网络设置或 STUN 服务器限制。建议尝试 HTTPS 环境。";
+                    break;
+                case 'server-error':
+                    userFriendlyMsg = "联机服务器暂时不可用，请稍后再试。";
+                    break;
+                case 'browser-incompatible':
+                    userFriendlyMsg = "您的浏览器不支持 WebRTC 联机功能，请尝试 Chrome 或 Edge。";
+                    break;
+                case 'unavailable-id':
+                    userFriendlyMsg = "该 ID 已被占用。";
+                    break;
+                default:
+                    userFriendlyMsg = `联机出错: ${err.type}`;
+            }
+            
+            lobbyStatus.textContent = userFriendlyMsg;
+            lobbyStatus.className = "mt-8 text-red-500 text-center font-bold";
+            alert(userFriendlyMsg);
+        }
+
+        // --- Networking ---
+        document.getElementById('createRoomBtn').addEventListener('click', () => {
+            myRole = 1;
+            if (peer) peer.destroy(); // 防止重复创建
+            
+            peer = new Peer(peerOptions);
+            peer.on('open', (id) => {
+                document.getElementById('myPeerId').textContent = id;
+                lobbyStatus.textContent = '对局室已就绪，等待好友加入...';
+                lobbyStatus.className = "mt-8 text-emerald-400 text-center animate-pulse";
+            });
+            peer.on('connection', (c) => { 
+                conn = c; 
+                setupConnection(); 
+            });
+            
+            peer.on('disconnected', () => {
+                lobbyStatus.textContent = '连接已断开，正在尝试重连...';
+                peer.reconnect();
+            });
+
+            peer.on('error', handlePeerError);
+        });
+
+        document.getElementById('joinRoomBtn').addEventListener('click', () => {
+            const tid = document.getElementById('joinPeerId').value.trim();
+            if (!tid) {
+                alert("请输入对方的房间 ID");
+                return;
+            }
+            myRole = 2;
+            
+            if (!peer || peer.destroyed) {
+                peer = new Peer(peerOptions);
+                peer.on('open', () => { 
+                    connectToPeer(tid); 
+                });
+                peer.on('error', handlePeerError);
+            } else {
+                connectToPeer(tid);
+            }
+        });
+
+        function connectToPeer(targetId) {
+            lobbyStatus.textContent = '正在呼叫对方...';
+            conn = peer.connect(targetId, {
+                reliable: true
+            });
+            setupConnection();
+        }
+
+        function setupConnection() {
+            conn.on('open', () => {
+                isMultiplayer = true;
+                connectionUI.classList.add('hidden');
+                selectionUI.classList.remove('hidden');
+            });
+            
+            conn.on('data', (data) => {
+                if (data.type === 'select_char') {
+                    opponentCharacter = data.char;
+                    checkStartCondition();
+                } else if (data.type === 'move') {
+                    executeMove(data.row, data.col);
+                    myTurn = true;
+                    if (myCharacter === '肖思琪' && skillCount > 0 && hasOpponentFour()) {
+                        skillBtn.classList.remove('hidden');
+                    } else {
+                        skillBtn.classList.add('hidden');
+                    }
+                    updateStatus();
+                } else if (data.type === 'skill_remove') {
+                    if (board[data.row]) {
+                        board[data.row][data.col] = 0;
+                        draw();
+                        playSkillSound();
+                        statusText.textContent = "对方使用了【洒贱】！一子被除";
+                    }
+                }
+            });
+            
+            conn.on('close', () => { 
+                alert('对方已离开对局，连接断开。'); 
+                location.reload(); 
+            });
+
+            conn.on('error', (err) => {
+                console.error("Connection error:", err);
+                alert("对局连接发生错误，请刷新重试。");
+            });
+        }
+
+        document.getElementById('restartBtn').addEventListener('click', () => initGame());
+        document.getElementById('playAgainBtn').addEventListener('click', () => initGame());
+
+        window.onload = () => {};
+    </script>
+</body>
+</html>
